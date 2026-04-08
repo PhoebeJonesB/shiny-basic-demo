@@ -1,0 +1,927 @@
+---
+title: "Introduction to R Shiny"
+subtitle: "Building Interactive Web Apps with R"
+author: "Shiny Basics Demo"
+date: today
+format:
+  revealjs:
+    theme: default
+    slide-number: true
+    transition: slide
+    code-line-numbers: false
+    highlight-style: github
+    fig-align: center
+    smaller: true
+execute:
+  echo: true
+  eval: false
+---
+
+# Part 1: What is Shiny?
+
+## What is Shiny?
+
+Shiny is an R package that makes it easy to build **interactive web applications** directly from R.
+
+:::: {.columns}
+
+::: {.column width="50%"}
+**Key features:**
+
+- Turn R analyses into interactive apps
+- No HTML, CSS, or JavaScript *required*
+- Rich ecosystem of extensions
+- Deploy to the web easily
+:::
+
+::: {.column width="50%"}
+**Common use cases:**
+
+- Interactive dashboards
+- Data exploration tools
+- Clinical trial reporting
+- Real-time monitoring
+:::
+
+::::
+
+::: {.callout-tip}
+Shiny apps are composed of two parts: a **UI** (what the user sees) and a **Server** (what happens behind the scenes).
+:::
+
+## The Two Parts of a Shiny App
+
+Every Shiny app has the same basic skeleton:
+
+```{r}
+library(shiny)
+
+# 1. UI — defines the layout, inputs, and output placeholders
+ui <- fluidPage(
+  # ... inputs and outputs go here
+)
+
+# 2. Server — the logic that generates outputs from inputs
+server <- function(input, output, session) {
+  # ... render outputs here
+}
+
+# 3. Launch the app
+shinyApp(ui, server)
+```
+
+Think of the **UI** as the "what" (what the user sees) and the **Server** as the "how" (how things are computed).
+
+# Part 2: The Libraries We Use
+
+## Why Do We Need Libraries?
+
+Our demo app starts with six `library()` calls. Each one adds specific capabilities:
+
+```{r}
+library(shiny)            # Core Shiny framework
+library(bslib)            # Modern UI components (Bootstrap 5)
+library(DT)               # Interactive data tables
+library(ggplot2)          # Data visualisation
+library(dplyr)            # Data manipulation
+library(pharmaverseadam)  # Example clinical trial data
+```
+
+::: {.callout-note}
+In R, a **library** (or package) is a collection of functions someone else wrote that you can reuse. You install it once, then load it with `library()` each time you need it.
+:::
+
+Let's look at what each one does and *why* we need it.
+
+## `library(shiny)` --- The Core Framework
+
+`shiny` is the foundation. It provides:
+
+- **Input widgets** — UI elements like dropdowns, sliders, and buttons
+- **Output renderers** — functions that turn R code into plots, tables, and text
+- **The reactive engine** — automatically updates outputs when inputs change
+- **`shinyApp()`** — the function that launches everything
+
+Without `shiny`, there is no app. Every other package here builds on top of it.
+
+```{r}
+library(shiny)
+
+# This alone gives you a working (if plain) app:
+ui <- fluidPage(
+  selectInput("x", "Pick:", choices = c("A", "B")),
+  textOutput("result")
+)
+server <- function(input, output, session) {
+  output$result <- renderText(paste("You picked:", input$x))
+}
+shinyApp(ui, server)
+```
+
+## `library(bslib)` --- But First, What is CSS?
+
+Before we explain `bslib`, we need two concepts: **CSS** and **Bootstrap**.
+
+**CSS** (Cascading Style Sheets) is the language that controls how web pages *look*:
+
+- Colours, fonts, spacing, borders
+- How elements are arranged on screen
+- Responsive behaviour on different screen sizes
+
+```css
+/* Example CSS — you do NOT need to write this yourself */
+.card {
+  border: 1px solid #dee2e6;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+```
+
+Every web page (including Shiny apps) uses CSS under the hood. Normally you'd have to write it by hand — but `bslib` does it for you.
+
+## `library(bslib)` --- And What is Bootstrap?
+
+**Bootstrap** is a popular open-source CSS framework created by Twitter. It provides:
+
+- Pre-built, professional-looking styles (buttons, cards, navbars)
+- A 12-column responsive grid system
+- Consistent look across browsers and devices
+
+**`bslib`** is the R package that brings Bootstrap 5 into Shiny. It gives us:
+
+| What `bslib` provides | What it replaces |
+|------------------------|-----------------|
+| `page_navbar()` | `navbarPage()` |
+| `card()` | Plain `div` containers |
+| `layout_columns()` | `fluidRow()` + `column()` |
+| `layout_sidebar()` | `sidebarLayout()` |
+| `bs_theme()` | Manual CSS overrides |
+
+::: {.callout-tip}
+Think of Bootstrap as a toolkit of ready-made furniture. `bslib` lets you arrange that furniture in your Shiny app without learning CSS.
+:::
+
+## `library(DT)` --- Interactive Data Tables
+
+`DT` wraps the JavaScript library **DataTables** to render interactive tables:
+
+- Built-in **search bar** to filter rows
+- Click column headers to **sort**
+- Automatic **pagination** (page 1 of N)
+- Handles thousands of rows efficiently
+
+```{r}
+# In the UI:
+DTOutput("my_table")
+
+# In the server:
+output$my_table <- renderDT({
+  datatable(my_data, options = list(pageLength = 10))
+})
+```
+
+::: {.callout-note}
+Base Shiny has `tableOutput()` / `renderTable()`, but they render static HTML tables. `DT` gives you interactivity with almost no extra code.
+:::
+
+## `library(ggplot2)` --- Data Visualisation
+
+`ggplot2` implements the **Grammar of Graphics** — build plots layer by layer:
+
+```{r}
+ggplot(data, aes(x = variable)) +   # 1. Data + aesthetic mapping
+  geom_bar() +                       # 2. Geometry (bar, line, point...)
+  labs(title = "My Plot") +          # 3. Labels
+  theme_minimal()                    # 4. Theme (appearance)
+```
+
+In our app, we use `ggplot2` inside `renderPlot()` to draw a bar chart that updates when the user changes the dropdown selection.
+
+## `library(dplyr)` --- Data Manipulation
+
+`dplyr` provides a consistent set of "verbs" for transforming data:
+
+| Verb | Purpose | Example |
+|------|---------|---------|
+| `filter()` | Keep rows matching a condition | `filter(AGE > 65)` |
+| `select()` | Keep specific columns | `select(USUBJID, ARM, AGE)` |
+| `mutate()` | Create or modify columns | `mutate(AGE_months = AGE * 12)` |
+| `group_by()` | Group data for summaries | `group_by(ARM, SEX)` |
+| `summarise()` | Compute summary statistics | `summarise(N = n(), Mean = mean(AGE))` |
+
+In our app, we use `dplyr` to **pre-compute the demographics summary table** from ADSL.
+
+## `library(pharmaverseadam)` --- The Data
+
+The [pharmaverse](https://pharmaverse.org/) is a collection of R packages for clinical trial data analysis.
+
+`pharmaverseadam` provides example **ADaM** datasets, including **ADSL** (Subject-Level Analysis Dataset):
+
+- **One row per subject** in the clinical trial
+- Contains demographics: age, sex, race, ethnicity, country
+- Contains treatment information: which arm (treatment group) each subject was assigned to
+- 306 subjects, 55 columns in the example data
+
+```{r}
+library(pharmaverseadam)
+adsl <- pharmaverseadam::adsl
+```
+
+::: {.callout-note}
+ADaM (Analysis Data Model) is a CDISC standard used across the pharmaceutical industry for regulatory submissions.
+:::
+
+# Part 3: Building the UI — Layout Components
+
+## `page_navbar()` --- The Top-Level Container
+
+`page_navbar()` creates a **multi-page app** with a navigation bar at the top.
+
+```{r}
+ui <- page_navbar(
+  title = "My App Name",                      # <-- App title in navbar
+  theme = bs_theme(version = 5, preset = "shiny"),
+  nav_panel("Tab One",   ...contents...),      # <-- First page
+  nav_panel("Tab Two",   ...contents...),      # <-- Second page
+  nav_panel("Tab Three", ...contents...)       # <-- Third page
+)
+```
+
+The navbar looks like this at the top of the app:
+
+```
+┌──────────────────────────────────────────────┐
+│  My App Name    [Tab One] [Tab Two] [Tab Three]  │
+├──────────────────────────────────────────────┤
+│                                              │
+│            (content of active tab)           │
+│                                              │
+└──────────────────────────────────────────────┘
+```
+
+Users click the tabs to switch between pages. Only one page is visible at a time.
+
+## `nav_panel()` --- A Single Tab/Page
+
+Each `nav_panel()` creates one tab within the navbar:
+
+```{r}
+nav_panel(
+  "Summary Table",          # <-- The label shown on the tab
+  icon = icon("table"),     # <-- Optional icon next to the label
+
+  # Everything below is the content of this tab:
+  card(
+    card_header("My Table"),
+    DTOutput("my_table")
+  )
+)
+```
+
+- The first argument is the **tab label** the user sees
+- `icon` adds a small icon from [Font Awesome](https://fontawesome.com/icons)
+- Everything after is the **content** that appears when this tab is active
+
+## `card()` --- A Content Container
+
+A **card** is a bordered, padded box for grouping related content. Think of it like a framed section:
+
+```{r}
+card(
+  full_screen = TRUE,                   # Expand button in corner
+  card_header("Demographics Summary"),  # Title bar at the top
+  card_body(                            # Main content area
+    tags$p("Some explanatory text..."),
+    DTOutput("my_table")
+  )
+)
+```
+
+```
+┌─ Demographics Summary ──────────────── [⛶] ─┐
+│                                              │
+│  Some explanatory text...                    │
+│                                              │
+│  ┌──────────────────────────────────────┐    │
+│  │  (interactive table renders here)    │    │
+│  └──────────────────────────────────────┘    │
+│                                              │
+└──────────────────────────────────────────────┘
+```
+
+`full_screen = TRUE` adds a small expand button so users can view the card's content in fullscreen.
+
+## `layout_columns()` --- Organising Content Side by Side
+
+`layout_columns()` arranges items in a **responsive grid**. It uses a 12-column system under the hood:
+
+```{r}
+layout_columns(
+  col_widths = c(8, 4),   # First item: 8/12 wide, second: 4/12 wide
+
+  card(card_header("Main content (wider)"),
+       card_body("This takes up 2/3 of the width")),
+
+  card(card_header("Sidebar-like (narrower)"),
+       card_body("This takes up 1/3 of the width"))
+)
+```
+
+```
+┌──────────────────────────┐ ┌─────────────┐
+│  Main content (wider)    │ │ Sidebar-like│
+│                          │ │  (narrower) │
+│  This takes up 2/3       │ │ This takes  │
+│  of the width            │ │ up 1/3      │
+└──────────────────────────┘ └─────────────┘
+       8 columns                4 columns
+         (out of 12)              (out of 12)
+```
+
+## `layout_sidebar()` and `sidebar()` --- Sidebar Layouts
+
+A sidebar places **controls on the left** and **content on the right**:
+
+```{r}
+layout_sidebar(
+  sidebar = sidebar(
+    title = "Controls",
+    selectInput("var", "Pick a variable:", choices = c("A", "B")),
+    tags$hr(),
+    tags$p(class = "text-muted", "Choose a variable above.")
+  ),
+
+  # Main content area (everything after `sidebar`):
+  card(plotOutput("my_plot")),
+  card(DTOutput("my_table"))
+)
+```
+
+```
+┌──────────┬───────────────────────────────────┐
+│ Controls │                                   │
+│          │  ┌─────────────────────────────┐  │
+│ [Pick ▾] │  │     (plot renders here)     │  │
+│          │  └─────────────────────────────┘  │
+│ ──────── │  ┌─────────────────────────────┐  │
+│ Choose a │  │     (table renders here)    │  │
+│ variable │  └─────────────────────────────┘  │
+│ above.   │                                   │
+└──────────┴───────────────────────────────────┘
+```
+
+# Part 4: Input Widgets & Output Renderers
+
+## Input Widgets --- How Users Interact
+
+Input widgets are the interactive controls that let users make choices. Each widget stores a value accessible in the server via `input$id`.
+
+```{r}
+# Dropdown menu — user picks one option from a list
+selectInput("bar_var", "Select variable:", choices = c("ARM", "SEX", "RACE"))
+
+# Slider — user picks a number within a range
+sliderInput("age", "Age range:", min = 18, max = 90, value = c(30, 60))
+
+# Text field — user types free text
+textInput("name", "Enter your name:", value = "")
+
+# Checkbox — on or off (TRUE / FALSE)
+checkboxInput("show_all", "Show all columns?", value = FALSE)
+
+# Button — triggers an action when clicked
+actionButton("go", "Run Analysis")
+```
+
+::: {.callout-note}
+The first argument is always the **`inputId`** — the name you use to read the value in the server (e.g., `input$bar_var`). The second is the **label** shown to the user.
+:::
+
+## Input Widgets — What They Look Like
+
+Here is a visual map of each widget to help you recognise them:
+
+```
+selectInput("x", "Pick one:")        sliderInput("n", "Count:", 1, 100, 50)
+┌──────────────────────┐             ┌──────────────────────────┐
+│ Pick one:            │             │ Count:                   │
+│ ┌──────────────┐     │             │ 1 ──────●────────── 100  │
+│ │ Option A   ▾ │     │             └──────────────────────────┘
+│ └──────────────┘     │
+└──────────────────────┘
+
+textInput("nm", "Name:")             checkboxInput("ok", "Include?")
+┌──────────────────────┐             ┌──────────────────────────┐
+│ Name:                │             │ ☑ Include?               │
+│ ┌──────────────────┐ │             └──────────────────────────┘
+│ │                  │ │
+│ └──────────────────┘ │             actionButton("go", "Run")
+└──────────────────────┘             ┌──────────────────────────┐
+                                     │      [ Run ]             │
+                                     └──────────────────────────┘
+```
+
+In our demo app, we use `selectInput()` to let the user pick which variable to plot.
+
+## Output Renderers --- Displaying Results
+
+For every output in the **UI**, there is a matching `render*()` function in the **server**:
+
+| UI placeholder | Server renderer | What it displays |
+|----------------|-----------------|------------------|
+| `plotOutput("id")` | `renderPlot({...})` | Plots (ggplot2, base R) |
+| `DTOutput("id")` | `renderDT({...})` | Interactive DT tables |
+| `tableOutput("id")` | `renderTable({...})` | Static HTML tables |
+| `textOutput("id")` | `renderText({...})` | Plain text |
+| `verbatimTextOutput("id")` | `renderPrint({...})` | Console-style output |
+
+**Example — how the UI and server connect:**
+
+```{r}
+# UI: reserve a spot for the plot
+plotOutput("bar_plot")
+
+# Server: fill that spot with a ggplot
+output$bar_plot <- renderPlot({
+  ggplot(adsl, aes(y = ARM)) + geom_bar()
+})
+```
+
+The **`"bar_plot"`** string is the link between the UI placeholder and the server renderer.
+
+# Part 5: HTML Tags in Shiny
+
+## Why Do We Need HTML Tags?
+
+Shiny's input widgets and output renderers handle interactivity, but sometimes you need **static content** — headings, paragraphs, links, lists, etc.
+
+In a normal web page, you'd write HTML:
+
+```html
+<h4>My Heading</h4>
+<p>A paragraph of text.</p>
+```
+
+In Shiny, we use **`tags$`** functions that generate the same HTML from R:
+
+```{r}
+tags$h4("My Heading")
+tags$p("A paragraph of text.")
+```
+
+::: {.callout-tip}
+Every HTML element has a corresponding `tags$` function in Shiny. You write R code, and Shiny translates it to HTML for the browser.
+:::
+
+## `tags$h1` through `tags$h6` --- Headings
+
+Headings create titles and section headers. The number indicates the level (1 = largest):
+
+```{r}
+tags$h1("Main Title")        # Largest heading
+tags$h2("Section Title")
+tags$h3("Subsection")
+tags$h4("Sub-subsection")    # <-- Used in our app
+tags$h5("Minor heading")
+tags$h6("Smallest heading")  # Smallest heading
+```
+
+**In our demo app** we use `tags$h4()` in the About tab for section headings like "What is this app?" and "About the Data":
+
+```{r}
+tags$h4("What is this app?"),
+tags$p("This is a simple Shiny application...")
+```
+
+## `tags$p` --- Paragraphs
+
+`tags$p()` creates a paragraph — a block of text with spacing above and below:
+
+```{r}
+tags$p("This is one paragraph. It has automatic spacing.")
+tags$p("This is another paragraph. It starts on a new line.")
+```
+
+You can include multiple elements inside a single paragraph:
+
+```{r}
+tags$p(
+  "This app uses the ",
+  tags$code("ADSL"),          # inline code
+  " dataset from the ",
+  tags$a("pharmaverse",      # hyperlink
+         href = "https://pharmaverse.org/"),
+  " ecosystem."
+)
+```
+
+This renders as: *This app uses the `ADSL` dataset from the [pharmaverse](https://pharmaverse.org/) ecosystem.*
+
+## `tags$code` --- Inline Code
+
+`tags$code()` displays text in a **monospace font**, indicating it is code or a technical term:
+
+```{r}
+tags$p("Use the ", tags$code("ADSL"), " dataset.")
+# Renders as: Use the ADSL dataset.
+#                      ^^^^
+#                   (monospace, slightly highlighted)
+```
+
+**When to use it:**
+
+- Variable names: `tags$code("AGE")`, `tags$code("ARM")`
+- Function names: `tags$code("renderPlot()")`, `tags$code("mean()")`
+- Dataset names: `tags$code("ADSL")`
+- File names: `tags$code("app.R")`
+
+## `tags$a` --- Hyperlinks
+
+`tags$a()` creates a clickable link. The `href` argument specifies the URL:
+
+```{r}
+tags$a("pharmaverse", href = "https://pharmaverse.org/")
+# Renders as: pharmaverse  (clickable, takes you to the URL)
+```
+
+**Common options:**
+
+```{r}
+# Open link in a new browser tab (recommended for external links)
+tags$a("pharmaverse",
+       href = "https://pharmaverse.org/",
+       target = "_blank")
+```
+
+In our demo app, the About tab links to the pharmaverse website so users can learn more about the data ecosystem.
+
+## `tags$strong` and `tags$hr` --- Bold Text and Dividers
+
+**`tags$strong()`** makes text **bold** — use it for emphasis:
+
+```{r}
+tags$li(
+  tags$strong("Summary Table"),    # Bold label
+  " — View demographics."         # Normal description
+)
+# Renders as: **Summary Table** — View demographics.
+```
+
+**`tags$hr()`** draws a horizontal line (a divider):
+
+```{r}
+selectInput("var", "Pick:", choices = c("A", "B")),
+tags$hr(),    # ──────────────────── (visual separator)
+tags$p(class = "text-muted", "Select a variable above.")
+```
+
+In our demo app, we use `tags$hr()` in the sidebar to separate the dropdown from the help text below it.
+
+## `tags$ol` and `tags$li` --- Ordered Lists
+
+`tags$ol()` creates a **numbered (ordered) list**. Each item is a `tags$li()`:
+
+```{r}
+tags$ol(
+  tags$li("First item"),
+  tags$li("Second item"),
+  tags$li("Third item")
+)
+```
+
+Renders as:
+
+1. First item
+2. Second item
+3. Third item
+
+**In our demo app**, the About tab uses `tags$ol()` to list the three features:
+
+```{r}
+tags$ol(
+  tags$li(tags$strong("Summary Table"), " — View demographics."),
+  tags$li(tags$strong("Data Viewer"), " — Browse the raw ADSL dataset."),
+  tags$li(tags$strong("Bar Plot"), " — Create a simple bar plot.")
+)
+```
+
+## `tags$dl`, `tags$dt`, `tags$dd` --- Definition Lists
+
+A **definition list** pairs terms with their definitions — perfect for glossaries:
+
+| Tag | Purpose |
+|-----|---------|
+| `tags$dl()` | The **d**efinition **l**ist container |
+| `tags$dt()` | A **d**efinition **t**erm (the word being defined) |
+| `tags$dd()` | The **d**efinition **d**escription (the explanation) |
+
+```{r}
+tags$dl(
+  tags$dt("UI (User Interface)"),
+  tags$dd("Defines the layout and appearance of the app."),
+  tags$dt("Server"),
+  tags$dd("Contains the logic that processes inputs and generates outputs.")
+)
+```
+
+Renders as:
+
+**UI (User Interface)**
+: Defines the layout and appearance of the app.
+
+**Server**
+: Contains the logic that processes inputs and generates outputs.
+
+Our demo app uses this pattern in the About tab to explain key Shiny concepts.
+
+## Tags Summary — Quick Reference
+
+| Tag | HTML Equivalent | Purpose | Example |
+|-----|----------------|---------|---------|
+| `tags$h4()` | `<h4>` | Section heading | `tags$h4("About")` |
+| `tags$p()` | `<p>` | Paragraph of text | `tags$p("Hello world")` |
+| `tags$code()` | `<code>` | Inline code/monospace | `tags$code("ADSL")` |
+| `tags$a()` | `<a>` | Hyperlink | `tags$a("Link", href="...")` |
+| `tags$strong()` | `<strong>` | Bold text | `tags$strong("Important")` |
+| `tags$ol()` | `<ol>` | Ordered (numbered) list | `tags$ol(tags$li("Item"))` |
+| `tags$li()` | `<li>` | List item | `tags$li("First")` |
+| `tags$dl()` | `<dl>` | Definition list | `tags$dl(...)` |
+| `tags$dt()` | `<dt>` | Definition term | `tags$dt("Term")` |
+| `tags$dd()` | `<dd>` | Definition description | `tags$dd("Meaning")` |
+| `tags$hr()` | `<hr>` | Horizontal divider | `tags$hr()` |
+
+::: {.callout-tip}
+Every HTML element has a `tags$` equivalent. See `?shiny::tags` for the full list.
+:::
+
+# Part 6: Our Demo App
+
+## Demo App Overview
+
+Our demo app has **three tabs** that combine everything we've covered:
+
+| Tab | What it shows | Key concepts used |
+|-----|---------------|-------------------|
+| **About** | App overview and Shiny glossary | `tags$h4`, `tags$p`, `tags$ol`, `tags$dl`, `tags$a` |
+| **Summary Table** | Pre-computed demographics table | `card()`, `renderDT()` |
+| **Data Explorer** | Dropdown → bar plot + data table | `selectInput()`, `renderPlot()`, `layout_sidebar()` |
+
+```
+┌──────────────────────────────────────────────────────┐
+│  Shiny Basics Demo   [About] [Summary Table] [Data Explorer] │
+├──────────────────────────────────────────────────────┤
+│                                                      │
+│              (content of active tab)                 │
+│                                                      │
+└──────────────────────────────────────────────────────┘
+```
+
+## Tab: About
+
+The About tab is **entirely static** — no server logic needed. It uses `layout_columns()` to place two cards side by side:
+
+```{r}
+layout_columns(
+  col_widths = c(8, 4),
+  card(
+    card_header("Welcome to the Shiny Basics Demo"),
+    card_body(
+      tags$h4("What is this app?"),
+      tags$p("This is a simple Shiny application..."),
+      tags$ol(
+        tags$li(tags$strong("Summary Table"), " — View demographics."),
+        tags$li(tags$strong("Data Viewer"), " — Browse the dataset."),
+        tags$li(tags$strong("Bar Plot"), " — Create a bar plot.")
+      ),
+      tags$h4("About the Data"),
+      tags$p("The app uses the ", tags$code("ADSL"), " dataset...")
+    )
+  ),
+  card(
+    card_header("Key Shiny Concepts"),
+    card_body(
+      tags$dl(
+        tags$dt("UI"), tags$dd("Layout and appearance."),
+        tags$dt("Server"), tags$dd("Logic and computation.")
+      )
+    )
+  )
+)
+```
+
+## Tab: Summary Table
+
+This tab displays a **pre-computed demographics summary** — the kind of output table an analyst would create.
+
+```{r}
+# Computed OUTSIDE the server (runs once when the app starts)
+demo_table <- adsl |>
+  group_by(ARM, SEX) |>
+  summarise(
+    N = n(),
+    Mean_Age = round(mean(AGE, na.rm = TRUE), 1),
+    SD_Age = round(sd(AGE, na.rm = TRUE), 1),
+    .groups = "drop"
+  )
+
+# In the server:
+output$demo_table <- renderDT({
+  datatable(demo_table, rownames = FALSE,
+            options = list(pageLength = 15, dom = "tip"))
+})
+```
+
+**Key point:** Not everything needs to be reactive. Pre-computing tables *outside* the server is efficient when the data is static.
+
+## Tab: Data Explorer
+
+This tab combines a **sidebar** (for controls), a **bar plot**, and a **data table**:
+
+```{r}
+layout_sidebar(
+  sidebar = sidebar(
+    title = "Controls",
+    selectInput("bar_var", "Select variable for bar plot:",
+      choices = c("Treatment Arm" = "ARM", "Sex" = "SEX",
+                  "Race" = "RACE", "Ethnicity" = "ETHNIC",
+                  "Country" = "COUNTRY", "Age Group" = "AGEGR1")),
+    tags$hr(),
+    tags$p(class = "text-muted", "Choose a variable above.")
+  ),
+
+  card(full_screen = TRUE, card_header("Bar Plot"),
+       plotOutput("bar_plot")),
+
+  card(full_screen = TRUE, card_header("ADSL Dataset"),
+       DTOutput("data_table"))
+)
+```
+
+When the user changes the dropdown, the bar plot updates automatically. This is **reactivity** — which we'll cover next!
+
+# Part 7: Reactivity
+
+## What is Reactivity?
+
+**Reactivity** is the system that makes Shiny apps interactive.
+
+The idea is simple: when a user changes an **input** (e.g., selects a new dropdown value), any **output** that depends on that input is *automatically re-rendered*.
+
+You **do not** write code to "listen" for changes or "refresh" outputs. Shiny tracks the dependencies for you.
+
+**Analogy:** Think of a spreadsheet. When you change cell A1, any formula that references A1 recalculates automatically. Shiny works the same way:
+
+- **Inputs** = cells you type into (dropdowns, sliders)
+- **Outputs** = formula cells that display results (plots, tables)
+- **Shiny** = the spreadsheet engine that tracks what depends on what
+
+## How Reactivity Works
+
+```{mermaid}
+%%| echo: false
+%%| eval: true
+flowchart LR
+    A["Input\n(e.g., dropdown)"] --> B["Reactive Expression\n(optional processing)"]
+    B --> C["Output\n(e.g., plot, table)"]
+    style A fill:#4A90D9,color:#fff
+    style B fill:#F5A623,color:#fff
+    style C fill:#7ED321,color:#fff
+```
+
+- **Inputs** (`input$bar_var`) — values from UI widgets
+- **Reactive expressions** (`reactive({...})`) — optional intermediate computations
+- **Outputs** (`output$bar_plot`) — rendered content (plots, tables, text)
+
+When a user changes the dropdown from "ARM" to "SEX":
+
+1. Shiny notices `input$bar_var` changed
+2. It finds `renderPlot()` that uses `input$bar_var`
+3. It re-runs that `renderPlot()` code
+4. The new plot appears in the browser
+
+## Reactivity in Our Demo App
+
+```{mermaid}
+%%| echo: false
+%%| eval: true
+flowchart TD
+    A["selectInput\n(bar_var)"] -->|"user selects\na variable"| B["renderPlot\n(bar_plot)"]
+    C["ADSL Data\n(loaded once)"] --> B
+    C --> D["renderDT\n(data_table)"]
+    C --> E["renderDT\n(demo_table)"]
+    style A fill:#4A90D9,color:#fff
+    style B fill:#7ED321,color:#fff
+    style C fill:#F5A623,color:#fff
+    style D fill:#7ED321,color:#fff
+    style E fill:#7ED321,color:#fff
+```
+
+- The **dropdown** (blue) is the only reactive input
+- The **data** (orange) is loaded once at startup — it never changes
+- The **outputs** (green) render when their dependencies change
+- Only `bar_plot` re-renders when the dropdown changes; the two data tables are unaffected
+
+## The Reactive Bar Plot — Code Walkthrough
+
+```{r}
+# Server function:
+output$bar_plot <- renderPlot({
+  var <- input$bar_var                              # <1>
+
+  labels <- c(ARM = "Treatment Arm", SEX = "Sex",   # <2>
+              RACE = "Race", ETHNIC = "Ethnicity",
+              COUNTRY = "Country", AGEGR1 = "Age Group")
+
+  ggplot(adsl, aes(y = .data[[var]])) +             # <3>
+    geom_bar(fill = "#2C6FBB") +
+    labs(x = "Count", y = labels[[var]],
+         title = paste("Distribution of", labels[[var]])) +
+    theme_minimal(base_size = 14)
+})
+```
+
+1. Read the current dropdown value — this creates the reactive dependency
+2. A named vector mapping column names to human-readable labels
+3. `.data[[var]]` lets us use a string variable name inside `aes()`
+
+**The reactive chain:** user changes dropdown → `input$bar_var` updates → `renderPlot()` re-runs → new bar chart appears.
+
+# Part 8: Wrapping Up
+
+## App File Structure
+
+Our demo app uses the **single-file format** (`app.R`):
+
+```
+shiny-basics-demo/
+├── app.R              # Complete Shiny application
+└── presentation.qmd   # This presentation
+```
+
+**Alternative:** For larger apps, split into separate files:
+
+```
+my-larger-app/
+├── ui.R         # UI definition
+├── server.R     # Server logic
+├── global.R     # Shared data/functions (optional)
+└── www/         # Static assets (CSS, images)
+```
+
+::: {.callout-note}
+The single-file format is ideal for small apps and learning. As apps grow in complexity, splitting into multiple files makes the code easier to maintain.
+:::
+
+## Running the App
+
+**Option 1:** Open `app.R` in RStudio and click the **Run App** button.
+
+**Option 2:** From the R console:
+
+```{r}
+shiny::runApp("path/to/shiny-basics-demo")
+```
+
+**Option 3:** If your working directory is the app folder:
+
+```{r}
+shiny::runApp()
+```
+
+Install all dependencies first:
+
+```{r}
+install.packages(c("shiny", "bslib", "DT", "ggplot2",
+                    "dplyr", "pharmaverseadam"))
+```
+
+## Next Steps
+
+Now that you understand the basics, try extending the demo app:
+
+1. **Add a new input** — e.g., a `sliderInput()` to filter by age range
+2. **Add a new output** — e.g., a `value_box()` showing the total subject count
+3. **Make the table reactive** — filter the data table based on the selected bar plot variable
+4. **Deploy the app** — share it via [Posit Connect](https://posit.co/products/enterprise/connect/) or [shinyapps.io](https://www.shinyapps.io/)
+
+::: {.callout-tip}
+## Resources
+
+- [Shiny Documentation](https://shiny.posit.co/)
+- [Mastering Shiny (book)](https://mastering-shiny.org/)
+- [bslib Documentation](https://rstudio.github.io/bslib/)
+- [pharmaverse](https://pharmaverse.org/)
+:::
+
+## Thank You! {.center}
+
+\
+
+**Demo App:** `shiny-basics-demo/app.R`
+
+**Presentation:** `shiny-basics-demo/presentation.qmd`
+
+\
+
+Questions?
